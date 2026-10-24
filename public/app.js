@@ -9,7 +9,7 @@ const persist=()=>{try{localStorage[K]=JSON.stringify(S)}catch(e){}};
 const snapNow=()=>{for(const k of["s","e","c"])snap[k]=JSON.stringify(S[k])};
 function bump(){S.t=S.t||{};for(const k of["s","e","c"]){const j=JSON.stringify(S[k]);if(snap[k]!==j){if(snap[k]!==undefined)S.t[k]=Date.now();snap[k]=j}}}
 bump();
-const save=()=>{bump();persist();render();if(cfg){clearTimeout(tm);tm=setTimeout(syncNow,1200)}};
+const save=()=>{bump();persist();render();if(cfg){clearTimeout(tm);tm=setTimeout(syncNow,600)}};
 const f=n=>"₪"+n.toLocaleString("en",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num=v=>Math.max(0,parseFloat(v)||0);
@@ -31,7 +31,7 @@ function donut(c){const r=42,C=2*Math.PI*r;let o=0;return`<svg viewBox="0 0 120 
 let wi=0;
 function wif(){const c=calc(),a=c.avail+wi;return`+${f(wi)} a month → ${c.rem<=0?"done":a>0?Math.ceil(c.rem/a)+" months":"–"} <span class="mut">(now ${c.rem<=0?"done":c.need??"–"})</span>`}
 function quick(a){add(a,"reliable","Quick add")}
-const SK="concert-sync";let cfg=null,ss="",tm=0,busy=false;try{cfg=JSON.parse(localStorage[SK])}catch(e){}
+const SK="concert-sync";let cfg=null,ss="",tm=0,busy=false,again=false,stale=false;try{cfg=JSON.parse(localStorage[SK])}catch(e){}
 if(cfg)ss="Not synced yet";
 const isPhp=u=>/(\.php|\/api\/sync)(\?|$)/.test(u),ep=c=>isPhp(c.url)?`${c.url}?code=${c.code}`:`${c.url}/sync/${c.code}.json`;
 const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,"0")).join("");
@@ -44,14 +44,14 @@ o.d=[...m.values()].sort((p,q)=>(p.date+p.id<q.date+q.id?-1:1));return o}
 function del(i){S.x.push(S.d[i].id);S.d.splice(i,1);save()}
 function rst(){if(!confirm("Reset everything?"))return;const old=[...S.x,...S.d.map(x=>x.id)].filter(i=>i!="start");S=def();fix();S.x=[...new Set(old)].sort();const n=Date.now();S.t={s:n,e:n,c:n};snapNow();save()}
 function setSS(t){ss=t;const e=$("#sst");if(e)e.textContent=t}
-async function syncNow(){if(!cfg||busy)return;busy=true;setSS("Syncing…");
+async function syncNow(){if(!cfg)return;if(busy){again=true;return}busy=true;setSS("Syncing…");
 try{const u=ep(cfg),r=await fetch(u);if(!r.ok)throw 0;const j=await r.json();
 const rem=j&&j.v?JSON.parse(j.v):null,before=cj(S);
 if(rem&&rem.s&&rem.e&&Array.isArray(rem.d)){S=merge(S,rem);fix();snapNow();persist()}
 if(!rem||cj(S)!==cj(rem)){const p=await fetch(u,{method:isPhp(cfg.url)?"POST":"PUT",body:JSON.stringify({v:JSON.stringify(S),u:Date.now()})});if(!p.ok)throw 0}
 setSS("Synced "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}));
-if(cj(S)!==before&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()}
-catch(e){setSS("Offline. Will retry.")}finally{busy=false}}
+if(cj(S)!==before)stale=true;if(stale&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){stale=false;render()}}
+catch(e){setSS("Offline. Will retry.")}finally{busy=false;if(again){again=false;syncNow()}}}
 async function link(url,code,join){url=url.trim().replace(/\/+$/,"");if(!/^https:\/\//.test(url)){alert("The URL should start with https://");return}
 try{const r=await fetch(ep({url,code}));if(!r.ok)throw 0;const j=await r.json();
 if(join){if(!j||!j.v){alert("Nothing found for that key. Check it and try again.");return}
@@ -129,5 +129,5 @@ function addD(){const a=num($("#da").value);if(!a)return;add(a,$("#dt").value,$(
 function exp(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download="concert-savings-"+today()+".json";a.click()}
 function imp(file){if(!file)return;file.text().then(t=>{try{const o=JSON.parse(t);if(o.s&&o.e&&o.d){S=o;fix();save()}else alert("Not a valid backup file")}catch(e){alert("Not a valid backup file")}})}
 render();
-syncNow();addEventListener("online",syncNow);document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncNow()});setInterval(()=>{if(!document.hidden)syncNow()},30000);
+syncNow();addEventListener("online",syncNow);document.addEventListener("visibilitychange",syncNow);addEventListener("focus",syncNow);setInterval(()=>{if(!document.hidden)syncNow()},10000);
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
