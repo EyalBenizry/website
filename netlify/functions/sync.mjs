@@ -1,9 +1,16 @@
 import { getStore } from "@netlify/blobs";
 
-const H = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+const H = {
+  "Content-Type": "application/json",
+  "Cache-Control": "no-store",
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
 const out = (body, status = 200) => new Response(body, { status, headers: H });
 
 export default async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: H });
   const code = new URL(req.url).searchParams.get("code") || "";
   if (!/^[a-f0-9]{16,64}$/.test(code)) return out('{"error":"bad code"}', 400);
 
