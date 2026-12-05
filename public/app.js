@@ -19,7 +19,8 @@ inc=s.weekly*52/12+s.monthly+s.extra,avail=inc-s.allow,rem=Math.max(0,total-save
 req=rem/s.months,gap=req-avail,proj=saved+avail*s.months,short=Math.max(0,total-proj),
 need=avail>0?Math.ceil(rem/avail):null;
 return{total,saved,bonus,inc,avail,rem,req,gap,proj,short,need,pct:total?Math.min(100,saved/total*100):0}}
-const tabs=[["home","=","Overview"],["dep","+","Deposits"],["bud","−","Budget"],["opt","≈","Options"],["chk","×","Checklist"],["plan","÷","Plan"]];
+const PLAY='<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" style="display:block"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>';
+const tabs=[["home","+","Overview"],["dep","−","Deposits"],["bud","=","Budget"],["opt","÷","Options"],["chk","×","Checklist"],["plan",PLAY,"Plan"]];
 const STEPS=[["Concert ticket","Buy only after the date, location and sale details are official."],["Flights","Compare the real dates and the baggage-inclusive price."],["Accommodation","Confirm the room price and number of nights with your parent."],["Food, transport and fees","Set these allowances aside."],["Emergency reserve","Keep it separate for the unexpected."]];
 const isOpen=i=>i==0?S.c.a&&S.c.p:!!S.c.d[i-1];
 function fix(){S.c=S.c||{a:false,p:false,d:[0,0,0,0,0]};S.c.t=S.c.t||[0,0,0,0,0,0];S.x=S.x||[];S.o=S.o||[];S.t=S.t||{s:0,e:0,c:0};
@@ -66,7 +67,9 @@ function copyKey(){const k=cfg.url+"|"+cfg.code;navigator.clipboard.writeText(k)
 function syncOff(){if(confirm("Stop syncing on this device? Your data stays here.")){cfg=null;delete localStorage[SK];render()}}
 function syncCard(){return cfg?`<div class="card"><div id="sst" style="font-weight:700">${esc(ss)}</div><p class="mut">Changes sync automatically while the app is open and online.</p><div class="row"><button class="g" style="flex:1" onclick="syncNow()">Sync now</button><button class="g" style="flex:1" onclick="copyKey()">Copy key</button><button class="g" style="flex:1" onclick="syncOff()">Turn off</button></div></div>`
 :`<div class="card"><label for="surl">Sync server URL</label><input id="surl" inputmode="url" value="https://concert-savings.netlify.app/api/sync" placeholder="https://yoursite.com/sync.php"><div class="row"><button style="flex:1" onclick="syncOn()">Turn on sync</button></div><div class="mut" style="text-align:center;margin:14px 0 8px">or join from another device</div><label for="skey">Sync key</label><input id="skey" placeholder="Paste the key"><div class="row"><button class="g" style="flex:1" onclick="syncJoin()">Connect</button></div></div>`}
-function go(t){tab=t;render();scrollTo(0,0)}
+function go(t){const o=tabs.findIndex(x=>x[0]==tab),n=tabs.findIndex(x=>x[0]==t);tab=t;render();scrollTo(0,0);
+const d=Math.sign(n-o);if(d){const a=$("#app");a.classList.remove("sl","sr");void a.offsetWidth;a.classList.add(d>0?"sl":"sr")}}
+function swipe(d){const i=tabs.findIndex(x=>x[0]==tab)+d;if(i>=0&&i<tabs.length)go(tabs[i][0])}
 function home(c){const s=S.s,on=Math.round(c.pct/100*24),done=c.rem<=0;
 const bars=Array.from({length:24},(_,i)=>`<i class="${i<on?'on':''}" style="--i:${i}"></i>`).join("");
 const st=done?"Goal reached. Every item in the budget is covered.":c.gap>0
@@ -90,7 +93,8 @@ ${cd?`<div class="k" style="margin-top:12px"><small>Countdown</small><b>${cd}</b
 <h2>Month by month</h2><div class="card">${Array.from({length:Math.min(s.months,12)},(_,i)=>{const t=Math.min(c.total,c.saved+c.req*(i+1)),p=c.saved+c.avail*(i+1);return`<div class="li"><div><b>Month ${i+1}</b><div class="mut">Target ${f(t)}</div></div><b class="n" style="color:${p>=t-.5?"var(--ok)":"var(--warn)"}">${f(Math.max(0,p))}</b></div>`}).join("")}</div>
 <h2>Where the money goes</h2><div class="card"><div class="split">${S.e.map((x,i)=>`<i style="flex:${x[1]};background:${COL[i%8]}"></i>`).join("")}</div>
 <div class="leg">${S.e.map((x,i)=>`<span><u class="dot" style="background:${COL[i%8]}"></u>${esc(x[0])}<em>${f(x[1])}</em></span>`).join("")}</div></div>
-<p class="mut" style="margin-top:18px">Budapest is a proposed destination, not a confirmed concert. All prices are estimates. A parent must approve the ticket purchase.</p>`}
+<p class="mut" style="margin-top:18px">Budapest is a proposed destination, not a confirmed concert. All prices are estimates. A parent must approve the ticket purchase.</p>
+<p class="mut">Tip: swipe left or right to switch tabs.</p>`}
 function dep(c){return`<h1>Deposits</h1>
 <div class="card"><label for="da">Amount (₪)</label><input id="da" type="number" inputmode="decimal" placeholder="0">
 <div class="row"><select id="dt" aria-label="Type"><option value="reliable">Reliable</option><option value="bonus">Bonus</option></select><input id="dn" placeholder="Note (optional)"></div>
@@ -152,5 +156,8 @@ function addD(){const a=num($("#da").value);if(!a)return;add(a,$("#dt").value,$(
 function exp(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download="concert-savings-"+today()+".json";a.click()}
 function imp(file){if(!file)return;file.text().then(t=>{try{const o=JSON.parse(t);if(o.s&&o.e&&o.d){S=o;fix();save()}else alert("Not a valid backup file")}catch(e){alert("Not a valid backup file")}})}
 render();
+let tx=0,ty=0,tt=0,swp=false;
+document.addEventListener("touchstart",e=>{const t=e.touches[0];tx=t.clientX;ty=t.clientY;tt=Date.now();swp=e.touches.length==1&&!e.target.closest("input[type=range]")&&e.target!==document.activeElement},{passive:true});
+document.addEventListener("touchend",e=>{if(!swp)return;swp=false;const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6&&Date.now()-tt<800)swipe(dx<0?1:-1)},{passive:true});
 syncNow();addEventListener("online",syncNow);document.addEventListener("visibilitychange",syncNow);addEventListener("focus",syncNow);setInterval(()=>{if(!document.hidden)syncNow()},10000);
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

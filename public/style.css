@@ -61,3 +61,8 @@ input[type=date]{min-height:46px}
 .oh a{color:var(--fg);text-decoration-color:var(--tk);text-underline-offset:3px}.oh .n{color:var(--tk);font-size:1.15rem}
 .tag.ok{color:var(--ok);margin-left:0;display:inline-block}
 nav{gap:2px;padding-left:6px;padding-right:6px}nav button{font-size:.66rem;max-width:88px}nav button b{font-size:1.25rem}
+body{overflow-x:hidden}
+nav button b{height:1.5rem;display:flex;align-items:center}
+#app.sl{animation:inl .22s ease-out}#app.sr{animation:inr .22s ease-out}
+@keyframes inl{from{opacity:0;transform:translateX(28px)}}@keyframes inr{from{opacity:0;transform:translateX(-28px)}}
+@media(prefers-reduced-motion:reduce){#app.sl,#app.sr{animation:none}}
