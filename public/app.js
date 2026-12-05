@@ -3,7 +3,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 const COL=["#ff6a3d","#ffb938","#4fe0b0","#5cc8ff","#a78bfa","#ff7eb6","#8c95b8","#c3e86b"];
 const def=()=>({s:{weekly:80,monthly:200,extra:50,allow:70,months:5},
 e:[["EL AL return flight",1190],["Concert ticket",850],["Accommodation share",250],["Food",250],["Local transport",150],["Baggage and fees",150],["Emergency reserve",400]],
-d:[{id:"start",date:today(),amt:280,type:"reliable",note:"Starting balance"}],c:{a:false,p:false,d:[0,0,0,0,0],t:[0,0,0,0,0,0]}});
+d:[{id:"start",date:today(),amt:280,type:"reliable",note:"Starting balance"}],c:{a:false,p:false,d:[0,0,0,0,0],t:[0,0,0,0,0,0]},o:[]});
 let S,tab="home";try{S=JSON.parse(localStorage[K])}catch(e){}S=S||def();const snap={};fix();
 const persist=()=>{try{localStorage[K]=JSON.stringify(S)}catch(e){}};
 const snapNow=()=>{for(const k of["s","e","c"])snap[k]=JSON.stringify(S[k])};
@@ -19,10 +19,10 @@ inc=s.weekly*52/12+s.monthly+s.extra,avail=inc-s.allow,rem=Math.max(0,total-save
 req=rem/s.months,gap=req-avail,proj=saved+avail*s.months,short=Math.max(0,total-proj),
 need=avail>0?Math.ceil(rem/avail):null;
 return{total,saved,bonus,inc,avail,rem,req,gap,proj,short,need,pct:total?Math.min(100,saved/total*100):0}}
-const tabs=[["home","=","Overview"],["dep","+","Deposits"],["bud","−","Budget"],["chk","×","Checklist"],["plan","÷","Plan"]];
+const tabs=[["home","=","Overview"],["dep","+","Deposits"],["bud","−","Budget"],["opt","≈","Options"],["chk","×","Checklist"],["plan","÷","Plan"]];
 const STEPS=[["Concert ticket","Buy only after the date, location and sale details are official."],["Flights","Compare the real dates and the baggage-inclusive price."],["Accommodation","Confirm the room price and number of nights with your parent."],["Food, transport and fees","Set these allowances aside."],["Emergency reserve","Keep it separate for the unexpected."]];
 const isOpen=i=>i==0?S.c.a&&S.c.p:!!S.c.d[i-1];
-function fix(){S.c=S.c||{a:false,p:false,d:[0,0,0,0,0]};S.c.t=S.c.t||[0,0,0,0,0,0];S.x=S.x||[];S.t=S.t||{s:0,e:0,c:0};
+function fix(){S.c=S.c||{a:false,p:false,d:[0,0,0,0,0]};S.c.t=S.c.t||[0,0,0,0,0,0];S.x=S.x||[];S.o=S.o||[];S.t=S.t||{s:0,e:0,c:0};
 S.d.forEach(x=>{if(!x.id)x.id=x.note=="Starting balance"?"start":["l",x.date,x.amt,x.type,x.note||""].join("|")})}
 const PREP=["Passport valid for the trip dates","Travel insurance","Parent consent letter for a minor travelling","Phone plan or eSIM sorted","Charger and plug adapter","Tickets and bookings saved offline"];
 function add(a,type,note){const b=calc().pct;S.d.push({id:rid(),date:today(),amt:a,type,note});const p=calc().pct;save();if([25,50,75,100].some(m=>b<m&&p>=m))boom()}
@@ -40,9 +40,11 @@ function merge(a,b){const o=JSON.parse(JSON.stringify(a));o.t=o.t||{};const bt=b
 for(const k of["s","e","c"])if((bt[k]||0)>(o.t[k]||0)){o[k]=b[k];o.t[k]=bt[k]}
 o.x=[...new Set([...(a.x||[]),...(b.x||[])])].sort();const m=new Map();
 [...a.d,...b.d].forEach(x=>{if(x.id&&!o.x.includes(x.id)&&!m.has(x.id))m.set(x.id,x)});
-o.d=[...m.values()].sort((p,q)=>(p.date+p.id<q.date+q.id?-1:1));return o}
+o.d=[...m.values()].sort((p,q)=>(p.date+p.id<q.date+q.id?-1:1));
+const om=new Map();[...(a.o||[]),...(b.o||[])].forEach(x=>{if(!x.id||o.x.includes(x.id))return;const y=om.get(x.id);if(!y||(x.u||0)>(y.u||0))om.set(x.id,x)});
+o.o=[...om.values()].sort((p,q)=>((p.c||0)-(q.c||0))||(p.id<q.id?-1:1));return o}
 function del(i){S.x.push(S.d[i].id);S.d.splice(i,1);save()}
-function rst(){if(!confirm("Reset everything?"))return;const old=[...S.x,...S.d.map(x=>x.id)].filter(i=>i!="start");S=def();fix();S.x=[...new Set(old)].sort();const n=Date.now();S.t={s:n,e:n,c:n};snapNow();save()}
+function rst(){if(!confirm("Reset everything?"))return;const old=[...S.x,...S.d.map(x=>x.id),...S.o.map(x=>x.id)].filter(i=>i!="start");S=def();fix();S.x=[...new Set(old)].sort();const n=Date.now();S.t={s:n,e:n,c:n};snapNow();save()}
 function setSS(t){ss=t;const e=$("#sst");if(e)e.textContent=t}
 async function syncNow(){if(!cfg)return;if(busy){again=true;return}busy=true;setSS("Syncing…");
 try{const u=ep(cfg),r=await fetch(u);if(!r.ok)throw 0;const j=await r.json();
@@ -63,7 +65,7 @@ function syncJoin(){const p=$("#skey").value.trim().split("|");if(!p[0]||!p[1]){
 function copyKey(){const k=cfg.url+"|"+cfg.code;navigator.clipboard.writeText(k).then(()=>setSS("Key copied"),()=>prompt("Copy this key",k))}
 function syncOff(){if(confirm("Stop syncing on this device? Your data stays here.")){cfg=null;delete localStorage[SK];render()}}
 function syncCard(){return cfg?`<div class="card"><div id="sst" style="font-weight:700">${esc(ss)}</div><p class="mut">Changes sync automatically while the app is open and online.</p><div class="row"><button class="g" style="flex:1" onclick="syncNow()">Sync now</button><button class="g" style="flex:1" onclick="copyKey()">Copy key</button><button class="g" style="flex:1" onclick="syncOff()">Turn off</button></div></div>`
-:`<div class="card"><label for="surl">Sync server URL</label><input id="surl" inputmode="url" value="${location.protocol=="https:"?esc(location.origin)+"/api/sync":""}" placeholder="https://yoursite.com/sync.php"><div class="row"><button style="flex:1" onclick="syncOn()">Turn on sync</button></div><div class="mut" style="text-align:center;margin:14px 0 8px">or join from another device</div><label for="skey">Sync key</label><input id="skey" placeholder="Paste the key"><div class="row"><button class="g" style="flex:1" onclick="syncJoin()">Connect</button></div></div>`}
+:`<div class="card"><label for="surl">Sync server URL</label><input id="surl" inputmode="url" value="https://concert-savings.netlify.app/api/sync" placeholder="https://yoursite.com/sync.php"><div class="row"><button style="flex:1" onclick="syncOn()">Turn on sync</button></div><div class="mut" style="text-align:center;margin:14px 0 8px">or join from another device</div><label for="skey">Sync key</label><input id="skey" placeholder="Paste the key"><div class="row"><button class="g" style="flex:1" onclick="syncJoin()">Connect</button></div></div>`}
 function go(t){tab=t;render();scrollTo(0,0)}
 function home(c){const s=S.s,on=Math.round(c.pct/100*24),done=c.rem<=0;
 const bars=Array.from({length:24},(_,i)=>`<i class="${i<on?'on':''}" style="--i:${i}"></i>`).join("");
@@ -114,6 +116,27 @@ return`<h1>Before you buy</h1><div class="card">${sw('a','Concert officially ann
 <p class="mut">Each step unlocks when the one before it is done. The ticket unlocks once the concert is official and a parent has approved it.</p>
 <h2>Trip prep</h2><div class="card">${PREP.map((t,i)=>`<div class="li"><button class="cb ${S.c.t[i]?"on":""}" aria-pressed="${!!S.c.t[i]}" aria-label="${t}" onclick="S.c.t[${i}]=S.c.t[${i}]?0:1;save()">${S.c.t[i]?"✓":""}</button><div style="${S.c.t[i]?"opacity:.55":""}">${t}</div></div>`).join("")}</div>
 <p class="mut">Check the official entry requirements for your passport before you book.</p>`}
+const OCATS=["Flight","Hotel","Concert ticket","Transport","Other"],OPL={Flight:"Flights",Hotel:"Hotels","Concert ticket":"Concert tickets",Transport:"Transport",Other:"Other"};
+let lastCat="Flight";
+function addOpt(cat,name,url,price,note){name=(name||"").trim();if(!name)return false;url=(url||"").trim();
+if(url&&!/^https?:\/\//i.test(url))url="https://"+url;lastCat=cat;const n=Date.now();
+S.o.push({id:rid(),cat,name,url,price:num(price),note:(note||"").trim(),pick:false,c:n,u:n});save();return true}
+function addO(){addOpt($("#oc").value,$("#on").value,$("#ol").value,$("#op").value,$("#oe").value)}
+function pickO(id){const x=S.o.find(y=>y.id==id);if(!x)return;const n=Date.now(),was=x.pick;
+S.o.forEach(y=>{if(y.cat==x.cat&&y.pick){y.pick=false;y.u=n}});if(!was){x.pick=true;x.u=n}save()}
+function delO(id){S.x.push(id);S.o=S.o.filter(x=>x.id!=id);save()}
+function opt(c){const ok=x=>/^\w+$/.test(x.id);
+return`<h1>Trip options</h1><div class="card"><label for="oc">Category</label><select id="oc">${OCATS.map(k=>`<option${k==lastCat?" selected":""}>${k}</option>`).join("")}</select>
+<label for="on" style="margin-top:10px">Name</label><input id="on" placeholder="e.g. Wizz Air TLV to BUD">
+<label for="ol" style="margin-top:10px">Link</label><input id="ol" inputmode="url" placeholder="https://…">
+<label for="op" style="margin-top:10px">Price (₪)</label><input id="op" type="number" inputmode="decimal" placeholder="Optional">
+<label for="oe" style="margin-top:10px">Note</label><input id="oe" placeholder="Optional, e.g. baggage included">
+<div class="row"><button style="flex:1" onclick="addO()">Add option</button></div></div>
+${S.o.some(ok)?"":'<p class="mut" style="margin-top:14px">Save flights, hotels and other choices here, with a link to each one, then choose your favourite.</p>'}
+${OCATS.map(k=>{const l=S.o.filter(x=>x.cat==k&&ok(x));if(!l.length)return"";const pr=l.filter(x=>x.price>0).map(x=>x.price),mn=pr.length>1?Math.min(...pr):null;
+return`<h2>${OPL[k]}</h2>`+l.map(x=>`<div class="card opt${x.pick?" pick":""}"><div class="oh"><b>${/^https?:\/\//i.test(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.name)} ↗</a>`:esc(x.name)}</b>${x.price>0?`<span class="n">${f(x.price)}</span>`:""}</div>
+${x.price>0&&x.price==mn?'<span class="tag ok" style="margin:6px 0 0">Cheapest</span>':""}${x.note?`<div class="mut" style="margin-top:4px">${esc(x.note)}</div>`:""}
+<div class="row"><button class="${x.pick?"":"g"}" style="flex:1" onclick="pickO('${x.id}')">${x.pick?"Chosen ✓":"Choose"}</button><button class="x" aria-label="Delete option" onclick="delO('${x.id}')">×</button></div></div>`).join("")}).join("")}`}
 function plan(c){const s=S.s,fld=(k,l)=>`<div><label>${l}<input type="number" inputmode="decimal" value="${s[k]}" onchange="S.s.${k}=num(this.value);save()"></label></div>`;
 return`<h1>Plan</h1><div class="card"><label>Months to goal</label><div class="step"><button class="g" aria-label="Fewer months" onclick="S.s.months=Math.max(1,S.s.months-1);save()">−</button><div class="n">${s.months}</div><button class="g" aria-label="More months" onclick="S.s.months=Math.min(36,S.s.months+1);save()">+</button></div></div>
 <h2>Concert date</h2><div class="card"><label for="cdate">Add it once the concert is announced</label><input id="cdate" type="date" value="${s.date||""}" onchange="S.s.date=this.value;save()"></div>
@@ -123,7 +146,7 @@ return`<h1>Plan</h1><div class="card"><label>Months to goal</label><div class="s
 <h2>Sync between devices</h2>${syncCard()}
 <h2>Backup</h2><div class="row"><button class="g" style="flex:1" onclick="exp()">Export</button><button class="g" style="flex:1" onclick="$('#im').click()">Import</button><button class="g" style="flex:1" onclick="rst()">Reset</button></div>
 <input id="im" type="file" accept=".json" hidden onchange="imp(this.files[0])"><p class="mut">Data lives on this device only. Export now and then.</p>`}
-function render(){const c=calc();$("#app").innerHTML={home,dep,bud,chk,plan}[tab](c);
+function render(){const c=calc();$("#app").innerHTML={home,dep,bud,opt,chk,plan}[tab](c);
 $("#nav").innerHTML=tabs.map(t=>`<button class="${t[0]==tab?'on':''}" onclick="go('${t[0]}')" ${t[0]==tab?'aria-current="page"':''}><b>${t[1]}</b>${t[2]}</button>`).join("")}
 function addD(){const a=num($("#da").value);if(!a)return;add(a,$("#dt").value,$("#dn").value.trim())}
 function exp(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download="concert-savings-"+today()+".json";a.click()}
